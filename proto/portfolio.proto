@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+// Definisce il servizio e la funzione remota
+service PortfolioService {
+  rpc ApplyOrder (ApplyOrderRequest) returns (ApplyOrderResponse);
+}
+
+// Dati che orders invia a portfolio
+message ApplyOrderRequest {
+  string order_id = 1;    // Per l'idempotenza (Invariante 2)
+  int64 user_id = 2;      // ID dell'utente
+  string symbol = 3;      // Es. "AAPL"
+  string side = 4;        // "BUY" oppure "SELL"
+  int32 quantity = 5;     // Numero intero di azioni
+  double price = 6;       // Prezzo di chiusura
+}
+
+// Risposta che portfolio rimanda a orders
+message ApplyOrderResponse {
+  bool success = 1;       // True = eseguito, False = rifiutato
+  string message = 2;     // Es. "OK" oppure "Saldo insufficiente"
+}
