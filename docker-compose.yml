@@ -1,0 +1,31 @@
+services:
+  # --- DATABASE ---
+  users-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: users_db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5433:5432"
+    volumes:
+      - users_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d users_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- MICROSERVIZIO USERS ---
+  users-service:
+    build: ./users-service
+    ports:
+      - "8001:8000"
+    environment:
+      DATABASE_URL: postgresql://user:password@users-db:5432/users_db
+    depends_on:
+      users-db:
+        condition: service_healthy
+
+volumes:
+  users_data:
