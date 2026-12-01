@@ -1,17 +1,17 @@
 services:
-  # --- DATABASE ---
+  # --- DATABASE USERS ---
   users-db:
     image: postgres:15-alpine
     environment:
       POSTGRES_DB: users_db
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"   # Solo per debug dal tuo PC; opzionale per i container
     volumes:
       - users_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d users_db"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -19,10 +19,11 @@ services:
   # --- MICROSERVIZIO USERS ---
   users-service:
     build: ./users-service
+    restart: on-failure
     ports:
       - "8001:8000"
     environment:
-      DATABASE_URL: postgresql://user:password@users-db:5432/users_db
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@users-db:5432/users_db
     depends_on:
       users-db:
         condition: service_healthy
