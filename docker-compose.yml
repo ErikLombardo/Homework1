@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "127.0.0.1:5433:5432"   # Solo per debug dal tuo PC; opzionale per i container
+      - "127.0.0.1:5433:5432"
     volumes:
       - users_data:/var/lib/postgresql/data
     healthcheck:
@@ -15,7 +15,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
+ 
   # --- MICROSERVIZIO USERS ---
   users-service:
     build: ./users-service
@@ -27,6 +27,38 @@ services:
     depends_on:
       users-db:
         condition: service_healthy
-
+ 
+  # --- DATABASE MARKET DATA ---
+  market-data-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: market_data_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - market_data_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+ 
+  # --- MICROSERVIZIO MARKET DATA ---
+  market-data-service:
+    build: ./market-data-service
+    restart: on-failure
+    ports:
+      - "8002:8000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@market-data-db:5432/market_data_db
+      TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-60}
+    depends_on:
+      market-data-db:
+        condition: service_healthy
+ 
 volumes:
   users_data:
+  market_data_db_data:
