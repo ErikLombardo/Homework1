@@ -15,7 +15,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
- 
+
   # --- MICROSERVIZIO USERS ---
   users-service:
     build: ./users-service
@@ -27,7 +27,7 @@ services:
     depends_on:
       users-db:
         condition: service_healthy
- 
+
   # --- DATABASE MARKET DATA ---
   market-data-db:
     image: postgres:15-alpine
@@ -44,7 +44,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
- 
+
   # --- MICROSERVIZIO MARKET DATA ---
   market-data-service:
     build: ./market-data-service
@@ -53,12 +53,15 @@ services:
       - "8002:8000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@market-data-db:5432/market_data_db
+      USERS_SERVICE_URL: http://users-service:8000
       TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY}
-      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-60}
+      DEFAULT_HISTORY_DAYS: 15
     depends_on:
       market-data-db:
         condition: service_healthy
- 
+      users-service:
+        condition: service_started
+
 volumes:
   users_data:
   market_data_db_data:
