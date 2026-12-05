@@ -62,6 +62,44 @@ services:
       users-service:
         condition: service_started
 
+  # --- DATABASE PORTFOLIO ---
+  portfolio-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: portfolio_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - portfolio_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- MICROSERVIZIO PORTFOLIO ---
+  portfolio-service:
+    build:
+      context: .
+      dockerfile: portfolio-service/Dockerfile
+    restart: on-failure
+    ports:
+      - "8003:8000"
+      - "50051:50051"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@portfolio-db:5432/portfolio_db
+      USERS_SERVICE_URL: http://users-service:8000
+      INITIAL_CASH: "10000.000000"
+      GRPC_PORT: "50051"
+    depends_on:
+      portfolio-db:
+        condition: service_healthy
+      users-service:
+        condition: service_started
+
 volumes:
   users_data:
   market_data_db_data:
+  portfolio_db_data:

@@ -1,0 +1,24 @@
+# Git e IDE
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+
+# Segreti e file ambiente
+.env
+.env.*
+
+# Ambienti virtuali e cache Python
+venv/
+.venv/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+.pytest_cache/
+
+# File di orchestrazione e documentazione non necessari nel container
+docker-compose.yml
+README.md
+*.md
