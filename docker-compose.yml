@@ -99,7 +99,48 @@ services:
       users-service:
         condition: service_started
 
+  # --- DATABASE ORDERS ---
+  orders-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: orders_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - orders_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- MICROSERVIZIO ORDERS ---
+  orders-service:
+    build:
+      context: .
+      dockerfile: orders-service/Dockerfile
+    restart: on-failure
+    ports:
+      - "8004:8000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@orders-db:5432/orders_db
+      USERS_SERVICE_URL: http://users-service:8000
+      MARKET_DATA_SERVICE_URL: http://market-data-service:8000
+      PORTFOLIO_GRPC_TARGET: portfolio-service:50051
+    depends_on:
+      orders-db:
+        condition: service_healthy
+      users-service:
+        condition: service_started
+      market-data-service:
+        condition: service_started
+      portfolio-service:
+        condition: service_started
+
 volumes:
   users_data:
   market_data_db_data:
   portfolio_db_data:
+  orders_db_data:

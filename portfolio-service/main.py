@@ -31,11 +31,8 @@ import portfolio_pb2
 import portfolio_pb2_grpc
 
 # --- CONFIGURAZIONE DA VARIABILI D'AMBIENTE ---
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://app_user:password@portfolio-db:5432/portfolio_db",
-)
-USERS_SERVICE_URL = os.getenv("USERS_SERVICE_URL", "http://users-service:8000")
+DATABASE_URL = os.environ["DATABASE_URL"]
+USERS_SERVICE_URL = os.environ["USERS_SERVICE_URL"]
 INITIAL_CASH = Decimal(os.getenv("INITIAL_CASH", "10000.000000"))
 GRPC_PORT = int(os.getenv("GRPC_PORT", "50051"))
 HTTP_TIMEOUT_SECONDS = float(os.getenv("HTTP_TIMEOUT_SECONDS", "3.0"))
