@@ -79,6 +79,7 @@ class PortfolioDB(Base):
 
     user_id = Column(BigInteger, primary_key=True)
     cash = Column(Numeric(18, 6), nullable=False)
+    status = Column(String(16), nullable=False, default="ACTIVE")  # ACTIVE | CLOSED
     created_at = Column(
         DateTime(timezone=True),
         nullable=False,
@@ -87,6 +88,7 @@ class PortfolioDB(Base):
 
     __table_args__ = (
         CheckConstraint("cash >= 0", name="ck_portfolios_cash_non_negative"),
+        CheckConstraint("status IN ('ACTIVE', 'CLOSED')", name="ck_portfolios_status_valid"),
     )
 
 
@@ -148,8 +150,16 @@ class PortfolioOut(BaseModel):
     user_id: int
     cash: Decimal
     currency: str = "USD"
+    status: str
     created_at: datetime
     positions: list[PositionOut]
+
+
+class PortfolioCloseOut(BaseModel):
+    user_id: int
+    status: str
+    refunded_cash: Decimal
+    currency: str = "USD"
 
 
 # --- CLIENT HTTP VERSO USERS-SERVICE ---
@@ -241,7 +251,7 @@ class PortfolioGrpcServicer(portfolio_pb2_grpc.PortfolioServiceServicer):
                 logger.info("Idempotency HIT per order_id=%s (status=%s)", order_id, existing.status)
                 return _response_from_record(existing)
 
-            # 3. Lock pessimistico sulla riga del portafoglio (serializza ordini concorrenti dello stesso utente)
+            # 3. Lock pessimistico sulla riga del portafoglio (serializza ordini e chiusure concorrenti)
             portfolio = (
                 db.query(PortfolioDB)
                 .filter(PortfolioDB.user_id == request.user_id)
@@ -256,7 +266,12 @@ class PortfolioGrpcServicer(portfolio_pb2_grpc.PortfolioServiceServicer):
                 logger.info("Idempotency HIT post-lock per order_id=%s", order_id)
                 return _response_from_record(existing)
 
-            if portfolio is None:
+            if portfolio is None or portfolio.status != "ACTIVE":
+                msg = (
+                    f"Portafoglio non trovato per user_id={request.user_id}."
+                    if portfolio is None
+                    else f"Portafoglio chiuso per user_id={request.user_id}."
+                )
                 record = AppliedOrderDB(
                     order_id=order_id,
                     user_id=request.user_id,
@@ -265,11 +280,11 @@ class PortfolioGrpcServicer(portfolio_pb2_grpc.PortfolioServiceServicer):
                     quantity=request.quantity,
                     price=price,
                     status="PORTFOLIO_NOT_FOUND",
-                    message=f"Portafoglio non trovato per user_id={request.user_id}.",
+                    message=msg,
                 )
                 db.add(record)
                 db.commit()
-                logger.warning("Ordine %s rifiutato: PORTFOLIO_NOT_FOUND (user_id=%s)", order_id, request.user_id)
+                logger.warning("Ordine %s rifiutato: %s", order_id, msg)
                 return _response_from_record(record)
 
             position = db.get(PositionDB, (request.user_id, symbol))
@@ -401,7 +416,7 @@ def health(db: Session = Depends(get_db)):
 def create_portfolio(body: PortfolioCreate, db: Session = Depends(get_db)):
     verify_user_exists(body.user_id)
 
-    portfolio = PortfolioDB(user_id=body.user_id, cash=INITIAL_CASH)
+    portfolio = PortfolioDB(user_id=body.user_id, cash=INITIAL_CASH, status="ACTIVE")
     try:
         db.add(portfolio)
         db.commit()
@@ -418,6 +433,7 @@ def create_portfolio(body: PortfolioCreate, db: Session = Depends(get_db)):
     return PortfolioOut(
         user_id=portfolio.user_id,
         cash=portfolio.cash,
+        status=portfolio.status,
         created_at=portfolio.created_at,
         positions=[],
     )
@@ -438,6 +454,67 @@ def get_portfolio(user_id: int, db: Session = Depends(get_db)):
     return PortfolioOut(
         user_id=portfolio.user_id,
         cash=portfolio.cash,
+        status=portfolio.status,
         created_at=portfolio.created_at,
         positions=positions,
+    )
+
+
+@app.post("/portfolios/{user_id}/close", response_model=PortfolioCloseOut)
+def close_portfolio(user_id: int, db: Session = Depends(get_db)):
+    portfolio = (
+        db.query(PortfolioDB)
+        .filter(PortfolioDB.user_id == user_id)
+        .with_for_update()
+        .first()
+    )
+    if portfolio is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Portafoglio non trovato per user_id={user_id}.",
+        )
+
+    if portfolio.status == "CLOSED":
+        logger.info("Chiusura richiesta su portafoglio già CLOSED per user_id=%s", user_id)
+        return PortfolioCloseOut(
+            user_id=portfolio.user_id,
+            status=portfolio.status,
+            refunded_cash=Decimal("0.000000"),
+        )
+
+    open_positions_count = (
+        db.query(PositionDB)
+        .filter(PositionDB.user_id == user_id, PositionDB.quantity > 0)
+        .count()
+    )
+    if open_positions_count > 0:
+        logger.warning(
+            "Chiusura portafoglio rifiutata per user_id=%s: %d posizioni ancora aperte",
+            user_id,
+            open_positions_count,
+        )
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Impossibile chiudere il portafoglio di user_id={user_id}: "
+                f"sono presenti {open_positions_count} posizioni aperte."
+            ),
+        )
+
+    refunded_cash = portfolio.cash
+    portfolio.cash = Decimal("0.000000")
+    portfolio.status = "CLOSED"
+    db.commit()
+    db.refresh(portfolio)
+
+    logger.info(
+        "Portafoglio chiuso: user_id=%s, refunded_cash=%s USD, cash_after=%s USD",
+        portfolio.user_id,
+        refunded_cash,
+        portfolio.cash,
+    )
+    return PortfolioCloseOut(
+        user_id=portfolio.user_id,
+        status=portfolio.status,
+        refunded_cash=refunded_cash,
     )

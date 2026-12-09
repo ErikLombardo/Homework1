@@ -24,6 +24,7 @@ services:
       - "8001:8000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@users-db:5432/users_db
+      PORTFOLIO_SERVICE_URL: http://portfolio-service:8000
     depends_on:
       users-db:
         condition: service_healthy
