@@ -9,7 +9,7 @@ import time
 from typing import Literal
 import uuid
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 import grpc
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -24,6 +24,7 @@ from sqlalchemy import (
     create_engine,
     text,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 import portfolio_pb2
@@ -157,6 +158,22 @@ portfolio_stub: portfolio_pb2_grpc.PortfolioServiceStub | None = None
 def _outgoing_headers() -> dict[str, str]:
     req_id = request_id_ctx.get()
     return {"X-Request-ID": req_id} if req_id != "-" else {}
+
+
+def _assert_same_order_payload(existing: OrderDB, body: OrderCreate) -> None:
+    if (
+        existing.user_id != body.user_id
+        or existing.symbol != body.symbol
+        or existing.side != body.side
+        or existing.quantity != body.quantity
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Idempotency-Key '{existing.order_id}' già utilizzata "
+                "per un ordine con parametri differenti."
+            ),
+        )
 
 
 def verify_user_exists(user_id: int) -> None:
@@ -330,45 +347,92 @@ def health(db: Session = Depends(get_db)):
 
 
 @app.post("/orders", response_model=OrderOut, status_code=201)
-def create_order(body: OrderCreate, db: Session = Depends(get_db)):
-    # 1. Validazione verso gli altri microservizi (REST)
-    verify_user_exists(body.user_id)
-    price, price_date = fetch_latest_price(body.symbol)
+def create_order(
+    body: OrderCreate,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
+):
+    order: OrderDB | None = None
+    clean_key: str | None = None
 
-    total_amount = (price * Decimal(body.quantity)).quantize(
-        Decimal("0.000001"), rounding=ROUND_HALF_UP
-    )
+    if idempotency_key is not None:
+        clean_key = idempotency_key.strip()
+        if not clean_key or len(clean_key) > 64:
+            raise HTTPException(
+                status_code=422,
+                detail="L'header Idempotency-Key deve contenere tra 1 e 64 caratteri.",
+            )
 
-    # 2. Persistenza iniziale in stato PENDING con order_id univoco (chiave di idempotenza)
-    now = datetime.now(timezone.utc)
-    order = OrderDB(
-        order_id=str(uuid.uuid4()),
-        user_id=body.user_id,
-        symbol=body.symbol,
-        side=body.side,
-        quantity=body.quantity,
-        price=price,
-        price_date=price_date,
-        total_amount=total_amount,
-        status="PENDING",
-        rejection_code=None,
-        message="In attesa di applicazione sul portafoglio.",
-        created_at=now,
-        updated_at=now,
-    )
-    db.add(order)
-    db.commit()
-    db.refresh(order)
+        existing = db.get(OrderDB, clean_key)
+        if existing is not None:
+            _assert_same_order_payload(existing, body)
+            if existing.status != "PENDING":
+                logger.info(
+                    "Idempotency HIT lato client per order_id=%s (status=%s)",
+                    existing.order_id,
+                    existing.status,
+                )
+                return existing
+            logger.info("Ripresa ordine PENDING per Idempotency-Key=%s", existing.order_id)
+            order = existing
 
-    logger.info(
-        "Creato ordine %s (PENDING): user_id=%s %s %s x %s @ %s",
-        order.order_id,
-        order.user_id,
-        order.side,
-        order.quantity,
-        order.symbol,
-        order.price,
-    )
+    if order is None:
+        # 1. Validazione verso gli altri microservizi (REST)
+        verify_user_exists(body.user_id)
+        price, price_date = fetch_latest_price(body.symbol)
+
+        total_amount = (price * Decimal(body.quantity)).quantize(
+            Decimal("0.000001"), rounding=ROUND_HALF_UP
+        )
+
+        # 2. Persistenza iniziale in stato PENDING con order_id univoco (chiave di idempotenza)
+        order_id = clean_key or str(uuid.uuid4())
+        now = datetime.now(timezone.utc)
+        order = OrderDB(
+            order_id=order_id,
+            user_id=body.user_id,
+            symbol=body.symbol,
+            side=body.side,
+            quantity=body.quantity,
+            price=price,
+            price_date=price_date,
+            total_amount=total_amount,
+            status="PENDING",
+            rejection_code=None,
+            message="In attesa di applicazione sul portafoglio.",
+            created_at=now,
+            updated_at=now,
+        )
+        try:
+            db.add(order)
+            db.commit()
+            db.refresh(order)
+            logger.info(
+                "Creato ordine %s (PENDING): user_id=%s %s %s x %s @ %s",
+                order.order_id,
+                order.user_id,
+                order.side,
+                order.quantity,
+                order.symbol,
+                order.price,
+            )
+        except IntegrityError:
+            db.rollback()
+            existing = db.get(OrderDB, order_id)
+            if existing is None:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Errore di integrità durante il salvataggio dell'ordine.",
+                )
+            _assert_same_order_payload(existing, body)
+            if existing.status != "PENDING":
+                logger.info(
+                    "Idempotency HIT concorrente per order_id=%s (status=%s)",
+                    existing.order_id,
+                    existing.status,
+                )
+                return existing
+            order = existing
 
     # 3. Applicazione sul portafoglio via gRPC
     grpc_resp = apply_order_via_grpc(order)
