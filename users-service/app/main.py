@@ -6,7 +6,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.config import PORTFOLIO_SERVICE_URL, logger, request_id_ctx
+from app.config import PORTFOLIO_SERVICE_URL
+from app.logger import logger, request_id_ctx
 from app.db import Base, engine, get_db
 from app.models import UserDB
 from app.portfolio import close_portfolio_client, close_user_portfolio, init_portfolio_client

@@ -7,7 +7,8 @@ from sqlalchemy.exc import IntegrityError
 
 import portfolio_pb2
 import portfolio_pb2_grpc
-from app.config import GRPC_PORT, INITIAL_CASH, SYMBOL_REGEX, logger, request_id_ctx
+from app.config import GRPC_PORT, INITIAL_CASH, SYMBOL_REGEX
+from app.logger import logger, request_id_ctx
 from app.db import SessionLocal
 from app.models import AppliedOrderDB, PortfolioDB, PositionDB
 

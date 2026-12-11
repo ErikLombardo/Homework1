@@ -1,12 +1,8 @@
 from fastapi import HTTPException
 import httpx
 
-from app.config import (
-    HTTP_TIMEOUT_SECONDS,
-    USERS_SERVICE_URL,
-    get_outgoing_headers,
-    logger,
-)
+from app.config import HTTP_TIMEOUT_SECONDS, USERS_SERVICE_URL
+from app.logger import get_outgoing_headers, logger
 
 users_client: httpx.Client | None = None
 

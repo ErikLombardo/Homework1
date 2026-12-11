@@ -13,8 +13,8 @@ from app.config import (
     SYMBOL_REGEX,
     TWELVE_DATA_API_KEY,
     TWELVE_DATA_BASE_URL,
-    logger,
 )
+from app.logger import logger
 from app.db import SessionLocal
 from app.models import DailyPrice, WatchlistItem
 

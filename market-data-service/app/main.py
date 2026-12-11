@@ -7,7 +7,8 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
-from app.config import DEFAULT_HISTORY_DAYS, TWELVE_DATA_API_KEY, logger, request_id_ctx
+from app.config import DEFAULT_HISTORY_DAYS, TWELVE_DATA_API_KEY
+from app.logger import logger, request_id_ctx
 from app.db import Base, engine, get_db
 from app.market import (
     close_td_client,

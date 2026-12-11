@@ -7,7 +7,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.config import INITIAL_CASH, logger, request_id_ctx
+from app.config import INITIAL_CASH
+from app.logger import logger, request_id_ctx
 from app.db import Base, engine, get_db
 from app.grpc_server import start_grpc_server, stop_grpc_server
 from app.models import PortfolioDB, PositionDB

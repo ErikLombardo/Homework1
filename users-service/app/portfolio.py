@@ -3,7 +3,8 @@ from decimal import Decimal, InvalidOperation
 from fastapi import HTTPException
 import httpx
 
-from app.config import HTTP_TIMEOUT_SECONDS, PORTFOLIO_SERVICE_URL, logger, request_id_ctx
+from app.config import HTTP_TIMEOUT_SECONDS, PORTFOLIO_SERVICE_URL
+from app.logger import logger, request_id_ctx
 
 portfolio_client: httpx.Client | None = None
 

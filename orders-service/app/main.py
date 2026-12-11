@@ -9,7 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import portfolio_pb2
-from app.config import PORTFOLIO_GRPC_TARGET, logger, request_id_ctx
+from app.config import PORTFOLIO_GRPC_TARGET
+from app.logger import logger, request_id_ctx
 from app.db import Base, engine, get_db
 from app.market_data import (
     close_market_data_client,

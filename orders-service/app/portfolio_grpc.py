@@ -10,9 +10,8 @@ from app.config import (
     GRPC_TIMEOUT_SECONDS,
     PORTFOLIO_GRPC_TARGET,
     TRANSIENT_GRPC_CODES,
-    logger,
-    request_id_ctx,
 )
+from app.logger import logger, request_id_ctx
 from app.models import OrderDB
 
 grpc_channel: grpc.Channel | None = None

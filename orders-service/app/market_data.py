@@ -3,12 +3,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from fastapi import HTTPException
 import httpx
 
-from app.config import (
-    HTTP_TIMEOUT_SECONDS,
-    MARKET_DATA_SERVICE_URL,
-    get_outgoing_headers,
-    logger,
-)
+from app.config import HTTP_TIMEOUT_SECONDS, MARKET_DATA_SERVICE_URL
+from app.logger import get_outgoing_headers, logger
 
 market_data_client: httpx.Client | None = None
 
