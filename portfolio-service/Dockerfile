@@ -12,8 +12,8 @@ RUN python -m grpc_tools.protoc \
     --grpc_python_out=. \
     ./proto/portfolio.proto
 
-COPY portfolio-service/main.py .
+COPY portfolio-service/app ./app
 
 EXPOSE 8000 50051
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

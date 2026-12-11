@@ -1,12 +1,12 @@
 syntax = "proto3";
 package portfolio.v1;
 
-// Definisce il servizio e la funzione remota
+
 service PortfolioService {
   rpc ApplyOrder (ApplyOrderRequest) returns (ApplyOrderResponse);
 }
 
-// Tipi enum (dichiarati fuori dai message per averli puliti nel codice generato)
+
 enum Side {
   SIDE_UNSPECIFIED = 0;
   BUY = 1;
@@ -15,24 +15,24 @@ enum Side {
 
 enum ApplyStatus {
   APPLY_STATUS_UNSPECIFIED = 0;
-  APPLIED = 1;              // Eseguito (o già applicato con stesso order_id)
-  INSUFFICIENT_FUNDS = 2;   // Cash insufficiente (rifiuto di business)
-  INSUFFICIENT_SHARES = 3;  // Azioni insufficienti (rifiuto di business)
-  PORTFOLIO_NOT_FOUND = 4;  // Portafoglio inesistente (rifiuto di business)
+  APPLIED = 1;            
+  INSUFFICIENT_FUNDS = 2;   
+  INSUFFICIENT_SHARES = 3;  
+  PORTFOLIO_NOT_FOUND = 4;  
 }
 
-// Dati che orders invia a portfolio
+
 message ApplyOrderRequest {
-  string order_id = 1;    // Per l'idempotenza (Invariante 2)
-  int64 user_id = 2;      // ID dell'utente
-  string symbol = 3;      // Es. "AAPL"
-  Side side = 4;          // Campo di tipo Side (BUY o SELL)
-  int32 quantity = 5;     // Numero intero di azioni
-  string price = 6;       // Prezzo decimale esatto, es. "185.42"
+  string order_id = 1;    
+  int64 user_id = 2;      
+  string symbol = 3;     
+  Side side = 4;          
+  int32 quantity = 5;     
+  string price = 6;       
 }
 
-// Risposta che portfolio rimanda a orders
+
 message ApplyOrderResponse {
-  ApplyStatus status = 1; // Esito strutturato dell'operazione
-  string message = 2;     // Dettaglio leggibile, es. "OK" o "Saldo insufficiente"
+  ApplyStatus status = 1; 
+  string message = 2;     
 }
