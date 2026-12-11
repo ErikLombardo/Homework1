@@ -1,30 +1,37 @@
+name: homework1
+
 services:
   # --- DATABASE USERS ---
   users-db:
     image: postgres:15-alpine
     environment:
       POSTGRES_DB: users_db
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "127.0.0.1:5433:5432"
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
     volumes:
       - users_data:/var/lib/postgresql/data
+    networks:
+      - users-db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
-      timeout: 5s
+      timeout: 3s
       retries: 5
+      start_period: 10s
 
   # --- MICROSERVIZIO USERS ---
   users-service:
     build: ./users-service
+    image: users-service:1.0
     restart: on-failure
     ports:
       - "8001:8000"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@users-db:5432/users_db
+      DATABASE_URL: postgresql://${POSTGRES_USER:?set it in .env}:${POSTGRES_PASSWORD:?set it in .env}@users-db:5432/users_db
       PORTFOLIO_SERVICE_URL: http://portfolio-service:8000
+    networks:
+      - default
+      - users-db
     depends_on:
       users-db:
         condition: service_healthy
@@ -34,111 +41,121 @@ services:
     image: postgres:15-alpine
     environment:
       POSTGRES_DB: market_data_db
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "127.0.0.1:5434:5432"
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
     volumes:
       - market_data_db_data:/var/lib/postgresql/data
+    networks:
+      - market-data-db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
-      timeout: 5s
+      timeout: 3s
       retries: 5
+      start_period: 10s
 
   # --- MICROSERVIZIO MARKET DATA ---
   market-data-service:
     build: ./market-data-service
+    image: market-data-service:1.0
     restart: on-failure
     ports:
       - "8002:8000"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@market-data-db:5432/market_data_db
+      DATABASE_URL: postgresql://${POSTGRES_USER:?set it in .env}:${POSTGRES_PASSWORD:?set it in .env}@market-data-db:5432/market_data_db
       USERS_SERVICE_URL: http://users-service:8000
-      TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY}
+      TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY:?set it in .env}
       DEFAULT_HISTORY_DAYS: 15
+    networks:
+      - default
+      - market-data-db
     depends_on:
       market-data-db:
         condition: service_healthy
-      users-service:
-        condition: service_started
 
   # --- DATABASE PORTFOLIO ---
   portfolio-db:
     image: postgres:15-alpine
     environment:
       POSTGRES_DB: portfolio_db
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "127.0.0.1:5435:5432"
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
     volumes:
       - portfolio_db_data:/var/lib/postgresql/data
+    networks:
+      - portfolio-db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
-      timeout: 5s
+      timeout: 3s
       retries: 5
+      start_period: 10s
 
   # --- MICROSERVIZIO PORTFOLIO ---
   portfolio-service:
     build:
       context: .
       dockerfile: portfolio-service/Dockerfile
+    image: portfolio-service:1.0
     restart: on-failure
     ports:
       - "8003:8000"
-      - "50051:50051"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@portfolio-db:5432/portfolio_db
+      DATABASE_URL: postgresql://${POSTGRES_USER:?set it in .env}:${POSTGRES_PASSWORD:?set it in .env}@portfolio-db:5432/portfolio_db
       USERS_SERVICE_URL: http://users-service:8000
       INITIAL_CASH: "10000.000000"
       GRPC_PORT: "50051"
+    networks:
+      - default
+      - portfolio-db
     depends_on:
       portfolio-db:
         condition: service_healthy
-      users-service:
-        condition: service_started
 
   # --- DATABASE ORDERS ---
   orders-db:
     image: postgres:15-alpine
     environment:
       POSTGRES_DB: orders_db
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "127.0.0.1:5436:5432"
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
     volumes:
       - orders_db_data:/var/lib/postgresql/data
+    networks:
+      - orders-db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
-      timeout: 5s
+      timeout: 3s
       retries: 5
+      start_period: 10s
 
   # --- MICROSERVIZIO ORDERS ---
   orders-service:
     build:
       context: .
       dockerfile: orders-service/Dockerfile
+    image: orders-service:1.0
     restart: on-failure
     ports:
       - "8004:8000"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@orders-db:5432/orders_db
+      DATABASE_URL: postgresql://${POSTGRES_USER:?set it in .env}:${POSTGRES_PASSWORD:?set it in .env}@orders-db:5432/orders_db
       USERS_SERVICE_URL: http://users-service:8000
       MARKET_DATA_SERVICE_URL: http://market-data-service:8000
       PORTFOLIO_GRPC_TARGET: portfolio-service:50051
+    networks:
+      - default
+      - orders-db
     depends_on:
       orders-db:
         condition: service_healthy
-      users-service:
-        condition: service_started
-      market-data-service:
-        condition: service_started
-      portfolio-service:
-        condition: service_started
+
+networks:
+  users-db:
+  market-data-db:
+  portfolio-db:
+  orders-db:
 
 volumes:
   users_data:

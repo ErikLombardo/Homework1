@@ -4,7 +4,7 @@ from decimal import Decimal
 import uuid
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from sqlalchemy import desc
+from sqlalchemy import desc, text
 from sqlalchemy.orm import Session
 
 from app.config import DEFAULT_HISTORY_DAYS, TWELVE_DATA_API_KEY
@@ -58,7 +58,8 @@ async def request_id_middleware(request: Request, call_next):
 
 
 @app.get("/health")
-def health():
+def health(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
     return {"status": "ok"}
 
 
